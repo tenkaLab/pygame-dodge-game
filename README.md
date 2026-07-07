@@ -5,6 +5,11 @@
 ## About
 This is a learning project to create a small dodge game with Pygame while building a reusable game development template.
 
+<<<<<<< HEAD
+=======
+
+1. Python 3.13.9 をインストール
+>>>>>>> 705f206 (feat: add game for armor feature prototype)
 
 ## Play Locally
 
