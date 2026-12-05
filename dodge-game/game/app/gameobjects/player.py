@@ -1,199 +1,196 @@
 import pygame
-import math
 
-from game.package import (
-    Gameobject,
-    Component,
-    Transform,
-    SpriteRenderer, 
-    Collider,
-    Timer,
-)
-from game.app.components.state import State
+from ...package import Collider, Component, Gameobject, Sprite, Transform
 
+ARMORED_COLOR = (255, 255, 0)
+UNARMORED_COLOR = (255, 0, 0)
+DASH_MOVE_SPEED = 45
+DASH_SHADOW_COUNT = 5
+DASH_SHADOW_INTERVAL = 0.1
+ARMOR_RECOVER_SEC = 5
+MAX_DASH_ITEMS = 2
 
 class Player(Gameobject):
+    freezes_on_gameover = True
 
-    def __init__(self, position:tuple, scale:tuple, layer:int, init_speed):
-        super().__init__()
-        
-        self.transform = Transform()
+    def __init__(self, context, position, scale, layer, init_move_speed):
+        super().__init__(context)
+
+        self.transform = self.add_component(Transform)
         self.transform.position = position
         self.transform.scale = scale
         self.transform.layer = layer
-        self.add_component(self.transform)
 
-        self.sprite_renderer = SpriteRenderer()
-        self.sprite_renderer.set_surface(pygame.Surface((8,8)))
-        
-        self.collider = Collider()
-        self.collider.is_collision_enabled = False
-        self.collider.add_hitbox((0,0), (8,8), (0,255,0,200))
-        
-        self.add_component(Controller())
-        self.add_component(self.sprite_renderer)
-        self.add_component(self.collider)
+        self.sprite = self.add_component(Sprite, surface=pygame.Surface((8, 8)))
 
-        self.count = 0
-        self.flag_1 = False
+        collider = self.add_component(Collider)
+        collider.add_hitbox((0, 0), (8, 8), (0, 255, 0, 200))
 
-        self.init_speed = init_speed
-        self.speed = self.init_speed
-
+        self.init_move_speed = init_move_speed
+        self.move_speed = init_move_speed
         self.is_armored = True
+        self.is_dashing = False
+        self.dash_items = 0
+        self._current_color = None
 
-        self.cach_color = (0,0,0)
+        self.add_component(Controller)
 
     def update(self):
-        if self.is_armored:
-            self.set_color((255,255,0))
-        else:
-            self.set_color((255,0,0))
-        return super().update()
-
-    def set_color(self, rgb:tuple[int,int,int]):
-
-        if not self.cach_color == rgb:
-            self.cach_color = rgb
-            surface = self.sprite_renderer.get_surface()
-            surface.fill(rgb)
-            self.sprite_renderer.set_surface(surface)
+        self._set_color(ARMORED_COLOR if self.is_armored else UNARMORED_COLOR)
 
     def generate_effect(self):
-        self.engine.current_scene.add_gameobject(
-            ShadowEffect(
-                surface= self.sprite_renderer.get_surface().copy(),
-                position=self.transform.position,
-                scale=self.transform.scale,
-                layer=self.transform.layer -1 
-            )
+        self.add_child(
+            ShadowEffect,
+            surface=self.sprite.surface.copy(),
+            position=self.transform.position,
+            scale=self.transform.scale,
+            layer=self.transform.layer - 1,
         )
-        
+
+    def _set_color(self, rgb):
+        if self._current_color == rgb:
+            return
+        self._current_color = rgb
+        surface = self.sprite.surface
+        surface.fill(rgb)
+        self.sprite.surface = surface
+
+
 class Controller(Component):
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, context):
+        super().__init__(context)
+        self.keyboard = self.engine.keyboard
+        self.dt = self.engine.delta_time
+        self.transform: Transform = self.parent.get_component("Transform")
+        self.sprite: Sprite = self.parent.get_component("Sprite")
+        self.collider: Collider = self.parent.get_component("Collider")
 
-        self.timer = 0
+        self.armor_timer = 0.0
+        self.space_held = False
+        self._dash_id = 0
 
-        self.block_ = False
-
-    def start(self):
-        self.keys = self.engine.input_status.keys
-        self.dt= self.engine.delta_time
-        self.camera = self.engine.current_scene.camera
-        
-        return super().start()
-    
     def update(self):
+        self._move()
+        self._handle_dash_input()
+        self._handle_collisions()
+        self._recover_armor()
 
-        w, h = self.parent.sprite_renderer.get_surface().get_size()
-        sx, sy = self.parent.transform.scale
-        scaled_size = (
-            w * sx,
-            h * sy
+    def _move(self):
+        screen_w, screen_h = self.engine.screen.get_size()
+        w, h = self.sprite.scaled_size
+        pos = self.transform.position
+        speed = self.parent.move_speed
+
+        step_x = (w / 2) * speed * self.dt
+        step_y = (h / 2) * speed * self.dt
+
+        # Each move is undone if it would leave the screen.
+        if self.keyboard.pressed("w"):
+            pos.y -= step_y
+            if pos.y < 0:
+                pos.y += step_y
+
+        if self.keyboard.pressed("s"):
+            pos.y += step_y
+            if pos.y >= screen_h - h:
+                pos.y -= step_y
+
+        if self.keyboard.pressed("a"):
+            pos.x -= step_x
+            if pos.x < 0:
+                pos.x += step_x
+
+        if self.keyboard.pressed("d"):
+            pos.x += step_x
+            if pos.x >= screen_w - w:
+                pos.x -= step_x
+
+    def _handle_dash_input(self):
+        space = self.keyboard.pressed("space")
+        if space and not self.space_held:
+            self.space_held = True
+            if self.parent.dash_items > 0:
+                self.parent.dash_items -= 1
+                self._dash()
+        elif not space:
+            self.space_held = False
+
+    def _dash(self):
+        player = self.parent
+        player.move_speed = DASH_MOVE_SPEED
+        player.is_dashing = True
+        self._dash_id += 1
+        dash_id = self._dash_id
+
+        for i in range(DASH_SHADOW_COUNT):
+            self.engine.scheduler.schedule_event(
+                DASH_SHADOW_INTERVAL * i, player.generate_effect
+            )
+
+        self.engine.scheduler.schedule_event(
+            DASH_SHADOW_INTERVAL * (DASH_SHADOW_COUNT - 1), self._end_dash, dash_id
         )
 
-        if self.keys.get("w", False):
-            self.parent.transform.position.y -= (scaled_size[1] / 2) * self.parent.speed * self.dt
+    def _end_dash(self, dash_id):
+        if dash_id != self._dash_id:
+            return  # a newer dash is still running
+        self.parent.is_dashing = False
+        self.parent.move_speed = self.parent.init_move_speed
 
-            if self.parent.transform.position.y < 0:
-                self.parent.transform.position.y += (scaled_size[1] / 2) * self.parent.speed * self.dt
+    def _handle_collisions(self):
+        for go in self.collider.get_colliding_gameobjects():
+            if "DashItem" in go.tags:
+                if self.parent.dash_items < MAX_DASH_ITEMS:
+                    self.parent.dash_items += 1
+                    go.destroy()
+                continue
 
-        if self.keys.get("s", False):
-            self.parent.transform.position.y += (scaled_size[1] / 2) * self.parent.speed * self.dt
+            if "Enemy" not in go.tags:
+                continue
 
-            if self.parent.transform.position.y >= self.engine.screen.get_height() - scaled_size[1]:
-                self.parent.transform.position.y -= (scaled_size[1] / 2) * self.parent.speed * self.dt
+            # Dashing through an enemy is always safe; the armor breaks afterwards.
+            if self.parent.is_dashing or self.parent.is_armored:
+                go.send_flying()
+                self.parent.is_armored = False
+                self.armor_timer = 0.0
+            else:
+                self.scene.set_gameover()
 
-        if self.keys.get("a", False):
-            self.parent.transform.position.x -= (scaled_size[0] / 2) * self.parent.speed * self.dt
+    def _recover_armor(self):
+        if self.parent.is_armored:
+            return
 
-            if self.parent.transform.position.x < 0:
-                self.parent.transform.position.x += (scaled_size[0] / 2) * self.parent.speed * self.dt
-        
-        if self.keys.get("d", False):
-            self.parent.transform.position.x += (scaled_size[0] / 2) * self.parent.speed * self.dt
-
-            if self.parent.transform.position.x >= self.engine.screen.get_width() - scaled_size[0]:
-                self.parent.transform.position.x -= (scaled_size[0] / 2) * self.parent.speed * self.dt
-
-        
-        space_key = self.keys.get("space", False)
-        if space_key and self.block_ == False:
-            self.block_ = True
-            self.a()
-        elif space_key == False:
-            self.block_ = False
-
-
-        colliding_gameobjects = self.parent.collider.get_colliding_gameobjects()
-        for gameobject in colliding_gameobjects:
-            if "Enemy" in gameobject.tags:
-                enemy = gameobject
-                if self.parent.is_armored:
-                    enemy.send_flying()
-                    self.parent.is_armored = False
-                else:
-                    self.engine.current_scene.set_gameover()
-
-        
-        if self.parent.is_armored == False:
-            self.timer += self.dt
-            while self.timer > 5:
-                self.parent.is_armored = True
-                self.timer -= 5
-
-        return super().update()
-    
-    def a(self):
-        self.parent.speed = 45
-
-        self.parent.generate_effect()
-        for i in range(5):
-            self.engine.scheduler.schedule_event(0.1*i, self.parent.generate_effect)
-
-        self.engine.scheduler.schedule_event(0.1*i, self.b)
-
-    def b(self):
-        self.parent.speed = self.parent.init_speed
+        self.armor_timer += self.dt
+        while self.armor_timer > ARMOR_RECOVER_SEC:
+            self.parent.is_armored = True
+            self.armor_timer -= ARMOR_RECOVER_SEC
 
 
 class ShadowEffect(Gameobject):
-    def __init__(self, surface, position, scale, layer):
-        super().__init__()
+    freezes_on_gameover = True
 
-        transform = Transform()
+    def __init__(self, context, surface, position, scale, layer):
+        super().__init__(context)
+
+        transform = self.add_component(Transform)
         transform.position = position
         transform.scale = scale
         transform.layer = layer
-        self.add_component(transform)
 
-        self.sprite_renderer = SpriteRenderer()
+        self.sprite = self.add_component(Sprite, surface=surface)
 
-        self.sprite_renderer.set_surface(surface)
-        self.add_component(self.sprite_renderer)
-
-        self.timer = 0
-
-        self.timer_2 = 0
+        self.timer = 0.0
         self.red = 255
 
-    def start(self):
-        self.dt = self.engine.delta_time
-        return super().start()
-    
     def update(self):
-
-        self.timer_2 += self.dt
-        while self.timer_2 > 0.1:
+        self.timer += self.engine.delta_time
+        while self.timer > 0.1:
             self.red = max(self.red - 25, 0)
-            surface = self.sprite_renderer.get_surface().copy()
-            surface.fill((self.red,0,0))
-            self.sprite_renderer.set_surface(surface)
-            self.timer_2 -= 0.1
+            surface = self.sprite.surface.copy()
+            surface.fill((self.red, 0, 0))
+            self.sprite.surface = surface
+            self.timer -= 0.1
 
         if self.red < 1:
             self.destroy()
-
-        return super().update()

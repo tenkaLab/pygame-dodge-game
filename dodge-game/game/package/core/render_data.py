@@ -1,9 +1,18 @@
 import pygame
-from game.package.util.make_empty_surface import make_empty_surface
+
+from ...paths import CB_IMAGE
+
 
 class RenderData:
     def __init__(self):
-        self.surface: pygame.Surface = make_empty_surface()
-        self.position: pygame.Vector2 = pygame.Vector2()
+        self._active = False
+        self._transform_type = None
+        self.surface: pygame.Surface | None = None
+        self.position: pygame.Vector2 | None = None
         self.layer: int = 0
-        self.transform_type = None
+
+    def set_active(self, transform_type):
+        self._active = True
+        self._transform_type = transform_type
+        self.surface = pygame.image.load(CB_IMAGE)
+        self.position = pygame.Vector2()

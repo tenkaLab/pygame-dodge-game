@@ -1,140 +1,111 @@
-import pygame
+from __future__ import annotations
 
-from game.package.gameobjects.world.camera import Camera
+from typing import TYPE_CHECKING
+
+from .exceptions import PyGamekitError
+from .camera import Camera
+from .collision_system import CollisionSystem
+
+if TYPE_CHECKING:
+    from .engine import Engine
+    from .gameobject import Gameobject
+    from .component import Component
 
 
 class Scene:
     
-    def __init__(self):
-        self.active = True
-        self.is_started = False
+    def __init__(self, context) -> None:
+        
+        self.engine: Engine = context["engine"]
 
-        self.gameobjects = [] 
+        self._components: dict[str, Component] = dict()
+        self._gameobjects: list[Gameobject] = list() 
+        
+        self.add_component(CollisionSystem)
+        self.add_gameobject(Camera)
 
+    def add_component(self, component_class: type[Component], **kwargs) -> Component:
 
-        self.engine = None
+        if self.engine is None:
+            raise PyGamekitError(f"{self.__class__.__name__} の self.engine が None")
 
-        self.camera = Camera()
-        self.add_gameobject(self.camera)
+        context = {
+            "engine" : self.engine, 
+            "scene" : self, 
+            "parent" : self, 
+        }
 
-    def add_gameobject(self, game_object):
+        comp = component_class(context, **kwargs)
+        self._components[comp.__class__.__name__] = comp
 
-        self.gameobjects.append(game_object)
-        return game_object
+        return comp
 
-    def get_gameobject(self, object_id):
+    def remove_component(self, target_name: str) -> None:
+        self._components.pop(target_name, None)
 
-        for game_object in self.gameobjects:
-            if id(game_object) == object_id:
-                return game_object
+    def get_component(self, target_name: str) -> Component | None:
+        return self._components.get(target_name)
+
+    def add_gameobject(
+        self, 
+        gameobject_class: type[Gameobject], 
+        name: str = None, 
+        **kwargs
+    ) -> Gameobject:
+        class_name = gameobject_class.__name__
+
+        if name is None or name == class_name:
+
+            existing_names = {
+               obj.name for obj in self._gameobjects
+            }
+
+            name = class_name
+            count = 1
+
+            while name in existing_names:
+                name = f"{class_name}{count}"
+                count += 1
+
+        context = {
+            "engine" : self.engine, 
+            "scene" : self, 
+            "parent" : None, 
+            "name" : name, 
+        }
+
+        go = gameobject_class(
+            context,
+            **kwargs
+        )
+
+        self._gameobjects.append(go)
+
+        return go
+
+    def get_gameobject(self, target_gameobject_name: str) -> Gameobject | None:
+        for go in self._gameobjects:
+            if go.name == target_gameobject_name:
+                return go
             
         return None
 
-    def start(self):
-        pass
+    def remove_gameobject(self, target_gameobject: Gameobject) -> Gameobject:
+        if target_gameobject in self._gameobjects:
+            self._gameobjects.remove(target_gameobject)
+
+    def _tick(self) -> None:
+        self.update()
+        self._tick_components()
+        self._tick_gameobjects()
 
     def update(self):
+        pass
 
-        for go in self.gameobjects:
-            if go.is_started == False:
-                go.engine = self.engine
-                go.start()
-                go.is_started = True
-                
-            for comp in go.components.values():
-                if comp.is_started == False:
-                    comp.engine = self.engine
-                    comp.start()
-                    comp.is_started = True
+    def _tick_components(self):
+        for comp in self._components.values():
+            comp._tick()
 
-        for go in self.gameobjects:
-            if go.is_started:
-                go.update()
-                for comp in go.components.values():       
-                    comp.update()
-
-    def render(self, screen):
-        return self._render_gameobjects(screen)
-
-    def _render_gameobjects(self, screen):
-
-        camera = self.camera
-        if not get_state(camera):
-            return
-
-        camera_transform = camera.get_component("Transform")
-        if not get_state(camera_transform):
-            return
-        
-        camera_position = camera_transform.position.xy
-        camera_anchor = camera.anchor
-
-        render_data_list = create_render_data_list(self.gameobjects)
-        render_data_list.sort(key=lambda x: x.layer)  
-
-        for meta_layer in ["World","Canvas"]:
-            
-            for render_data in render_data_list:
-
-                draw_surface = render_data.surface
-                gameobject_position = render_data.position
-
-                position_dict = {
-                    "Canvas" : (
-                        gameobject_position.x - (draw_surface.get_size()[0] // 4),
-                        gameobject_position.y - (draw_surface.get_size()[1] // 4)
-                    ),
-
-                    "World" : (
-                        (gameobject_position[0] - camera_position[0]) + camera_anchor[0],
-                        (gameobject_position[1] - camera_position[1]) + camera_anchor[1]
-                    )
-                } 
-
-                if render_data.transform_type == {"Canvas":"RectTransform", "World":"Transform"}[meta_layer]:
-                    draw_position = position_dict[meta_layer]
-                else:
-                    continue
-            
-                screen = self._draw_gameobject(
-                    screen,
-                    draw_surface,
-                    draw_position,  
-                ) 
-
-        return screen
-
-    def _draw_gameobject(
-            self, 
-            screen,
-            draw_surface: pygame.Surface, 
-            draw_position: tuple[int,int]
-        ):
-
-        screen.blit(
-            draw_surface,
-            draw_position
-        )
-
-        return screen
-    
-
-def create_render_data_list(gameobjects):
-    return  [
-        comp.render_data
-        for go in gameobjects
-        if get_state(go)
-        for comp in go.components.values()
-        if hasattr(comp, "render_data")
-    ]
-
-def get_state(object):
-
-    if object is None:
-        return False
-    
-    if not object.active:
-        return False
-    
-    return True
-
+    def _tick_gameobjects(self):
+        for go in self._gameobjects:
+            go._tick()

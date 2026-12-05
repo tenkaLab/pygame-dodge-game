@@ -1,15 +1,34 @@
-from .core import Scene
-from .core import Gameobject
-from .core import Component
-
-
-from .gameobjects.world.square import Square
-from .gameobjects.ui import Image, Text
-
-from .components.transform import Transform
-from .components.sprite_renderer import SpriteRenderer
 from .components.animator import Animator
-from .components.collider import Collider
 from .components.timer import Timer
 
-print("loaded game package")
+from .components.collider import Collider
+from .core.component import Component
+from .core.gameobject import Gameobject
+from .core.scene import Scene
+
+from .gameobjects.square import Square
+from .gameobjects.ui import Image, Text
+
+from .components.sprite import Sprite
+from .core.transform import RectTransform, Transform
+from .components.animator import Animator
+from .components.timer import Timer
+
+
+__all__ = [
+    "Animator",
+    "Timer",
+    "Collider",
+    "Component",
+    "Gameobject",
+    "Scene",
+    "Sprite",
+    "RectTransform",
+    "Transform",
+    "Square",
+    "Image",
+    "Text",
+]
+
+
+print("Loaded game package")

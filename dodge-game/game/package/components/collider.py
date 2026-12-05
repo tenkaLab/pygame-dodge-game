@@ -1,8 +1,10 @@
 from dataclasses import dataclass
+
 import pygame
 
-from game.package.core.render_data import RenderData
-from game.package.core.component import Component
+from ..core.collision_system import CollisionSystem
+from ..core.component import Component
+from ..core.transform import Transform
 
 
 @dataclass
@@ -13,135 +15,53 @@ class Hitbox:
         
 
 class Collider(Component):
-    def __init__(self):
-        super().__init__()
-        self.hitboxes = []
-        self.last_pos = (0,0)
 
-        self.is_collision_enabled = True
+    def __init__(self, context):
+        super().__init__(context)
 
-        self.render_data = RenderData()
+        self._collider_system: CollisionSystem = self.scene.get_component("CollisionSystem")
+        
+        self._hitboxes: list[Hitbox] = []
 
-    def start(self):
-        self.gameobjects = self.engine.current_scene.gameobjects
+        self._parent_transform: Transform = self.parent.get_component("Transform")
+        
+        if self.engine.debug_config.show_colliders:
+            self.render_data.set_active(self._parent_transform.__class__.__name__)
 
-        self.transform = self.parent.get_component("Transform")
-
-        self.render_data.transform_type = self.transform.__class__.__name__
-
-        self.last_pos = self.transform.position
-
-        return super().start()
-
-    def update(self):
-        if self.engine.debug_settings["show_colliders"]:
-            self._update_debug_surface()
-
-        if self.is_collision_enabled:
-            self._resolve_collision()
-
-        return super().update()
+    @property
+    def hitboxes(self) -> list[Hitbox]:
+        return self._hitboxes.copy()
 
     def add_hitbox(
             self, 
             offset_position: tuple[float,float], 
             size: tuple[float,float], 
-            color: tuple[float,float,float,float]
+            color: tuple[float,float,float,float] = (0,255,0, 200)
         ):
-        color = color or (255,255,255)
-        self.hitboxes.append(Hitbox(offset_position, size, color))
+        self._hitboxes.append(Hitbox(offset_position, size, color))
+
+    def clear_all_hitboxes(self):
+        self._hitboxes.clear()
 
     def is_colliding(self):
-        if self.active == False:
-            return
-
-        for my_hitbox in self.hitboxes:
-           
-           my_rect = self._create_rect(self.transform, my_hitbox)
-           
-           for target_worldobject in self.worldobjects:
-                if target_worldobject is self.parent:
-                    continue
-
-                target_collider = target_worldobject.get_component("Collider")
-                target_transform = target_worldobject.get_component("Transform")
-                if target_collider is None or target_transform is None:
-                   continue
-
-                if target_collider.active == False:
-                    continue
-
-                for target_hitbox in target_collider.hitboxes:
-
-                    target_rect = self._create_rect(target_transform, target_hitbox)
-
-                    if my_rect.colliderect(target_rect):
-                        return True
-                
-        return False
+        if len(self._collider_system.get_colliding_colliders(self)) >= 1:
+            return True
+        else:
+            return False
     
     def get_colliding_gameobjects(self):
-        colliding_objects = []
-
-        if self.active == False:
-            return colliding_objects
-
-        for my_hitbox in self.hitboxes:
-           
-            my_rect = self._create_rect(self.transform, my_hitbox)
-           
-            for target_gameobject in self.gameobjects:
-                if target_gameobject is self.parent:
-                    continue
-
-                target_collider = target_gameobject.get_component("Collider")
-                target_transform = target_gameobject.get_component("Transform")
-                if target_collider is None or target_transform is None:
-                   continue
-
-                if target_collider.active == False:
-                    continue
-
-                for target_hitbox in target_collider.hitboxes:
-
-                    target_rect = self._create_rect(target_transform, target_hitbox)
-
-                    if my_rect.colliderect(target_rect):
-                        colliding_objects.append(target_gameobject)
-                        break
+        return [collider.parent for collider in self._collider_system.get_colliding_colliders(self)]
                 
-        return colliding_objects
-
-    def _resolve_collision(self):
-        if self.is_colliding():
-            self.transform.position = self.last_pos
-            return
-        
-        self.last_pos = self.transform.position
+    def update(self):
+        if self.engine.debug_config.show_colliders:
+            self._update_debug_surface()
+            
+        return super().update()
     
-    def _create_rect(self, transform, hitbox):
-        pos = (
-            transform.position.x + (hitbox.offset_position[0] * transform.scale.x),
-            transform.position.y + (hitbox.offset_position[1] * transform.scale.y)
-        )
+    def _update_debug_surface(self) -> None:
 
-        scaled_size = (
-            hitbox.size[0] * transform.scale.x,
-            hitbox.size[1] * transform.scale.y
-        )
-
-        return pygame.Rect(
-            pos[0],
-            pos[1],
-            scaled_size[0],
-            scaled_size[1]
-        )
-    
-    def _update_debug_surface(self):
-
-        position = self.transform.position
-        scale = self.transform.scale
-
+        position = self._parent_transform.position
+        scale = self._parent_transform.scale
 
         scaled_hitboxes = [
             (
@@ -153,7 +73,6 @@ class Collider(Component):
                 )
             for hitbox in self.hitboxes
         ]
-
 
         first = scaled_hitboxes[0]
 
@@ -176,13 +95,11 @@ class Collider(Component):
         combined_surface = pygame.Surface((w, h), pygame.SRCALPHA)
         combined_surface.fill((255,255,255,0))
 
-
         for hitbox in scaled_hitboxes:
             hitbox_surface = pygame.Surface((hitbox[2],hitbox[3]), pygame.SRCALPHA)
             hitbox_surface.fill(hitbox[4])
             combined_surface.blit(hitbox_surface, (hitbox[0] - x, hitbox[1] - y))
-
+            
         self.render_data.surface = combined_surface
         self.render_data.position.xy = (position.x + x, position.y + y)
-        self.render_data.layer = self.transform.layer +1
-
+        self.render_data.layer = self._parent_transform.layer +1

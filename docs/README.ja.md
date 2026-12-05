@@ -6,35 +6,41 @@
 
 Pygameで小さな避けゲームを制作しながら、再利用可能なゲーム開発テンプレートの構築を目指す学習用プロジェクトです。
 
-## ローカルで実行
+## ローカル環境での実行
 
-#### Python 3.13.9 をインストール
+### Python 3.13.9 のインストール
 
-#### リポジトリをクローン
+### リポジトリのクローン
 
 ```bash
 git clone https://github.com/tenkaLab/pygame-dodge-game.git
 cd pygame-dodge-game
 ```
 
-#### 依存ライブラリをインストール
+### 仮想環境の作成
+
+**Windows**
 
 ```bash
-py -3.13 -m pip install -r requirements.txt
+py -3.13 -m venv .venv
+.venv\Scripts\activate
 ```
 
-#### 試作機能専用ゲームのディレクトリへ移動
+**macOS / Linux**
 
-**FPG** = Feature Prototyping Game
 ```bash
-cd <directory_name>
-
-# 例
-cd fpg-player-dash
+python3.13 -m venv .venv
+source .venv/bin/activate
 ```
 
-#### ゲームを起動
+### 依存関係のインストール
 
 ```bash
-py -3.13 main.py
+python -m pip install -r requirements.txt
+```
+
+### ゲームの起動
+
+```bash
+python dodge-game/main.py
 ```

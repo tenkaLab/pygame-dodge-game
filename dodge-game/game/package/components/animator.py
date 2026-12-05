@@ -1,6 +1,6 @@
 import pygame
 
-from game.package.core.component import Component
+from ..core.component import Component
 
 
 class AnimationData:
@@ -85,19 +85,17 @@ class AnimationPlayer:
 
 class Animator(Component):
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, context):
+        super().__init__(context)
+        
         self.animations: list[AnimationData] = []
         self.animation_player: AnimationPlayer = AnimationPlayer()
 
-    def start(self):
         self.transform = self.parent.get_component("Transform")
         self.sprite_renderer = self.parent.get_component("SpriteRenderer")
     
         if len(self.animations) >= 1:
             self.animation_player.animation_data = self.animations[0]
-            
-        return super().start()
 
     def update(self):
         self.animation_player.update(self.engine.delta_time)
