@@ -1,5 +1,4 @@
 from .components.animator import Animator
-from .components.timer import Timer
 
 from .components.collider import Collider
 from .core.component import Component
@@ -11,13 +10,10 @@ from .gameobjects.ui import Image, Text
 
 from .components.sprite import Sprite
 from .core.transform import RectTransform, Transform
-from .components.animator import Animator
-from .components.timer import Timer
 
 
 __all__ = [
     "Animator",
-    "Timer",
     "Collider",
     "Component",
     "Gameobject",

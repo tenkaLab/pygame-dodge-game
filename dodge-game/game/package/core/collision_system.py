@@ -4,19 +4,18 @@ from typing import TYPE_CHECKING
 
 import pygame
 
-from .component import Component
-
 if TYPE_CHECKING:
     from ..components.collider import Collider
     from .transform import Transform
    
 
-class CollisionSystem(Component):
-    def __init__(self, context):
-        super().__init__(context)
+class CollisionSystem:
+    def __init__(self, engine, scene):
+        self.engine = engine
+        self.scene = scene
         self._collisions: dict[Collider, list[Collider]] = {}
 
-    def update(self):
+    def _update(self):
         self._collisions = self._detect_colliding()
 
     def get_colliding_colliders(self, collider: Collider) -> list[Collider]:

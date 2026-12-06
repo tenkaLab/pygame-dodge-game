@@ -10,12 +10,14 @@ import pygame
 
 from .... import paths, definition
 from ..exceptions import PyGamekitError
+
 from .input import Keyboard, Mouse
-from .scheduler import Scheduler
+from .event_scheduler import EventScheduler
 
 if TYPE_CHECKING:
     from ..scene import Scene
     from ..gameobject import Gameobject
+
 
 @dataclass(frozen=True)
 class DebugConfig:
@@ -36,7 +38,8 @@ class Engine:
 
         self.keyboard = Keyboard()
         self.mouse = Mouse()
-        self.scheduler = Scheduler()
+
+        self.event_scheduler = EventScheduler()
 
         pygame.init()
 
@@ -71,8 +74,11 @@ class Engine:
                 f"scenes_count={len(self.scenes)}"
             )
 
+        self._pending_destroy_gameobjects.clear()
+
         context = {"engine" : self}
         self.current_scene = self.scenes[index](context)
+        
 
     def shutdown(self):
         self.running = False
@@ -144,9 +150,10 @@ class Engine:
     def _update(self):
         events = pygame.event.get()
         self._process_events(events)
-        self.keyboard.update(events, self)
-        self.mouse.update(events)
-        self.scheduler.update(self.delta_time)
+        self.keyboard._update(events, self)
+        self.mouse._update(events)
+        self.event_scheduler._update(self.delta_time)
+
         self.current_scene._tick()
         self._flush_destroy_gameobjects()
 
@@ -205,7 +212,7 @@ class Engine:
             comp.render_data
             for go in scene._gameobjects
             for comp in go._components.values()
-            if go.active and comp.render_data._active
+            if go.active and comp.active and comp.render_data._active
         ]
 
         render_data_list.sort(key=lambda x: x.layer)  
@@ -278,7 +285,14 @@ class Engine:
             self._pending_destroy_gameobjects.append(gameobject)
 
     def _flush_destroy_gameobjects(self):
-        for go in self._pending_destroy_gameobjects.copy():
-            self._pending_destroy_gameobjects.remove(go)
-            self.current_scene.remove_gameobject(go)
+        for gameobject in self._pending_destroy_gameobjects.copy():
+            self._cancel_scheduled_events_of(gameobject)
+
+            self._pending_destroy_gameobjects.remove(gameobject)
+            self.current_scene.remove_gameobject(gameobject)
+
+    def _cancel_scheduled_events_of(self, gameobject: Gameobject) -> None:
+        for event in self.event_scheduler._events:
+            if getattr(event.callback, "__self__", None) is gameobject:
+                event.cancel()
                  

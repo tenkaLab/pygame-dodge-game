@@ -15,13 +15,13 @@ if TYPE_CHECKING:
 class Scene:
     
     def __init__(self, context) -> None:
-        
         self.engine: Engine = context["engine"]
 
         self._components: dict[str, Component] = dict()
         self._gameobjects: list[Gameobject] = list() 
+
+        self.collision_system = CollisionSystem(self.engine, self)
         
-        self.add_component(CollisionSystem)
         self.add_gameobject(Camera)
 
     def add_component(self, component_class: type[Component], **kwargs) -> Component:
@@ -95,6 +95,7 @@ class Scene:
             self._gameobjects.remove(target_gameobject)
 
     def _tick(self) -> None:
+        self.collision_system._update()
         self.update()
         self._tick_components()
         self._tick_gameobjects()

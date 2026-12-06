@@ -19,7 +19,7 @@ class Collider(Component):
     def __init__(self, context):
         super().__init__(context)
 
-        self._collider_system: CollisionSystem = self.scene.get_component("CollisionSystem")
+        self._collider_system: CollisionSystem = self.scene.collision_system
         
         self._hitboxes: list[Hitbox] = []
 

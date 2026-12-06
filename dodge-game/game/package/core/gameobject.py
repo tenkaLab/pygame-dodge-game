@@ -113,7 +113,7 @@ class Gameobject:
 
         self.is_destroy = True
 
-        for child in self._children:
+        for child in self._children.copy():
             child.destroy()
 
         if self.parent is not None:

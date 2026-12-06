@@ -1,3 +1,5 @@
+import pathlib
+
 import pygame
 
 from ..core.gameobject import Gameobject
@@ -7,25 +9,24 @@ from ..core.transform import RectTransform
 
 class Image(Gameobject):
     def __init__(
-            self, 
-            context,
-            position: tuple[float, float], 
-            scale: tuple[float, float], 
-            layer: int, 
-            surface: pygame.Surface
-        ) -> None:
+        self, 
+        context,
+        position: tuple[float, float], 
+        scale: tuple[float, float], 
+        layer: int, 
+        surface: pygame.Surface
+    ) -> None:
         super().__init__(context)
 
-        transform = self.add_component(RectTransform)
+        transform: RectTransform = self.add_component(RectTransform)
         transform.position = position
         transform.scale = scale
         transform.layer = layer
 
-        sprite: Sprite = self.add_component(Sprite, surface)
-        sprite.set_surface(surface)
+        self.sprite: Sprite = self.add_component(Sprite, surface=surface)
 
-    def set_image(self, surface: pygame.Surface) -> None:
-        self.sprite_renderer.set_surface(surface)
+    def set_image(self, image_file_path: pathlib.Path) -> None:
+        self.sprite.surface = pygame.image.load(image_file_path)
 
 
 class Text(Gameobject):

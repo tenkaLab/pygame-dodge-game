@@ -113,7 +113,7 @@ class GameScene(Scene):
         self.gameover_text.active = True
 
         self.engine.global_values["score"] = self.score
-        self.engine.scheduler.schedule_event(1, self.engine.change_scene, 3)
+        self.engine.event_scheduler.add(1, False, self.engine.change_scene, index=3)
 
     def _tick_gameobjects(self):
         # After game over, the play field freezes; only UI keeps updating.

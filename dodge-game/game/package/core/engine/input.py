@@ -2,42 +2,35 @@ from enum import IntEnum
 import pygame
 
 
-
-
 class Keyboard:
+
     def __init__(self):
         self._keys = {}
-        self._blocks = {}
+        self._just_pressed = set()
 
     def pressed_once(self, key_name):
-        if self.pressed(key_name) and not self._blocks.get(key_name):
-            self._blocks[key_name] = True
-            return True
-
-        elif not self.pressed(key_name):
-            self._blocks[key_name] = False
-
-        return False
-                    
+        return key_name in self._just_pressed
 
     def pressed(self, key):
         return self._keys.get(key, False)
 
-    def update(self, events, engine):
+    def _update(self, events, engine):
+        self._just_pressed.clear()
         for event in events:
-    
             if event.type == pygame.KEYDOWN:
-                self._keys[pygame.key.name(event.key)] = True
-                            
+                name = pygame.key.name(event.key)
+                self._keys[name] = True
+                self._just_pressed.add(name)
+
                 if engine.debug_config.print_key_events:
                     print(pygame.key.name(event.key))
 
             elif event.type == pygame.KEYUP:
                 self._keys[pygame.key.name(event.key)] = False
-                
-                    
+                         
 
 class MouseButton(IntEnum):
+
     LEFT = 1
     MIDDLE = 2
     RIGHT = 3
@@ -45,6 +38,7 @@ class MouseButton(IntEnum):
     X2 = 5
 
 class Mouse:
+
     def __init__(self):
         self._cursor_position = pygame.Vector2()
         self._buttons = {}
@@ -65,10 +59,10 @@ class Mouse:
     def middle_pressed(self):
         return self.pressed(MouseButton.MIDDLE)
 
-    def update(self, events):
+    def _update(self, events):
         for event in events:
             if event.type == pygame.MOUSEMOTION:
-                self._cursor_position = event.pos
+                self._cursor_position =pygame.Vector2(event.pos)
                     
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 self._buttons[event.button] = True

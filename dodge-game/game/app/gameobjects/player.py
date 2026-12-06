@@ -2,6 +2,7 @@ import pygame
 
 from ...package import Collider, Component, Gameobject, Sprite, Transform
 
+
 ARMORED_COLOR = (255, 255, 0)
 UNARMORED_COLOR = (255, 0, 0)
 DASH_MOVE_SPEED = 45
@@ -124,13 +125,21 @@ class Controller(Component):
         dash_id = self._dash_id
 
         for i in range(DASH_SHADOW_COUNT):
-            self.engine.scheduler.schedule_event(
-                DASH_SHADOW_INTERVAL * i, player.generate_effect
+            if i == 0:
+                # duration_sec must be > 0, so run the first shadow immediately
+                player.generate_effect()
+                continue
+            self.engine.event_scheduler.add(
+                DASH_SHADOW_INTERVAL * i, False, player.generate_effect
             )
 
-        self.engine.scheduler.schedule_event(
-            DASH_SHADOW_INTERVAL * (DASH_SHADOW_COUNT - 1), self._end_dash, dash_id
-        )
+        end_delay = DASH_SHADOW_INTERVAL * (DASH_SHADOW_COUNT - 1)
+        if end_delay > 0:
+            self.engine.event_scheduler.add(
+                end_delay, False, self._end_dash, dash_id=dash_id
+            )
+        else:
+            self._end_dash(dash_id)
 
     def _end_dash(self, dash_id):
         if dash_id != self._dash_id:
