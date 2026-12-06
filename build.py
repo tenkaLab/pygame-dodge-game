@@ -1,56 +1,82 @@
-import sys
 import argparse
 import datetime
-from pathlib import Path
+import pathlib
+import os
+import subprocess
+import sys
+import tomllib
+from typing import Any
+import questionary
+import shutil
 
-from build_configs import build_x64, build_wasm
-from build_configs.context import BuildContext
 
-PROJECT_DIR = "dodge-game"
+ROOT = pathlib.Path(__file__).resolve().parent
+SPEC_FILE = ROOT / "game.spec"
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / PROJECT_DIR))
 
-from game import config
+class BuildError(Exception):
+    pass
+
+
+def load_config(game_dir_path: pathlib.Path) -> dict[str, Any]:
+    with open(game_dir_path / "game" / "config.toml", "rb") as f:
+        return tomllib.load(f)
+
+def make_build_dir(game_version: str) -> pathlib.Path:
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    build_dir_name = f"v{game_version}_{timestamp}"
+    build_dir_path = ROOT / "build" / build_dir_name
+    build_dir_path.mkdir(parents=True, exist_ok=True)
+
+    return build_dir_path
 
 def main():
-    parser = argparse.ArgumentParser(
-        prog='build.py',
-        description='Build the game for different platforms.',
-        epilog='Example usage: python build.py --wasm')
+    # project root 直下のディレクトリたちから、".game-root"ファイルを格納しているディレクトリだけを抽出する。
+    game_dirs = [
+        d for d in ROOT.iterdir()
+        if d.is_dir() and (d / ".game-root").is_file()
+    ]
 
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--x64", action="store_const", dest="target", const="x64")
-    group.add_argument("--wasm", action="store_const", dest="target", const="wasm")
-    group.add_argument("--all", action="store_const", dest="target", const="all")
-    group.set_defaults(target="x64")
+    if not game_dirs:
+        raise BuildError("No game projects found.")
 
-    parser.add_argument("--output-dir", type=str, default=None, help="Output directory for the build artifacts.")
-    parser.add_argument("--force", action="store_true")
+    choice_game_path = questionary.select(
+        "ゲームの選択:", 
+        choices=[
+            questionary.Choice(d.name, value=d) for d in game_dirs
+        ]
+    ).ask()
 
-    args = parser.parse_args()
+    if choice_game_path is None:
+        raise BuildError("Game selection was cancelled.")
 
-    if args.output_dir:
-        build_dir_name = args.output_dir
-    else:
-        build_dir_name = datetime.datetime.now().strftime(f"{config.game['name']}_v{config.game['version']}_%Y%m%d_%H%M%S")
+    if not choice_game_path.is_dir():
+        raise BuildError(f"Invalid game directory: {choice_game_path}")
 
-    context = BuildContext(
-        name=config.game["name"],
-        version=config.game["version"],
-        icon=Path(ROOT / PROJECT_DIR / config.game["icon_image_path"]),
-        project_root=Path(ROOT / PROJECT_DIR),
-        build_root=Path(ROOT / "build" / build_dir_name),
-        force=args.force,
-    )
+    game_dir_path = choice_game_path
+    config = load_config(game_dir_path)
+    build_dir_path = make_build_dir(game_version= config["version"])
 
-    if args.target == "x64":
-        build_x64.main(context)
-    elif args.target == "wasm":
-        build_wasm.main(context)
-    elif args.target == "all":
-        build_x64.main(context)
-        build_wasm.main(context)
+    os.environ["GAME_DIR_PATH"] = str(game_dir_path)
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--noconfirm",
+        "--clean",
+        "--distpath", str(build_dir_path / "dist"),
+        "--workpath", str(build_dir_path / "work"),
+        str(SPEC_FILE),
+    ]
+    try:
+        subprocess.run(cmd, check=True)
+    except subprocess.CalledProcessError as e:
+        shutil.rmtree(build_dir_path, ignore_errors=True)
+        raise BuildError("PyInstaller build process failed.") from e
+
+    print(f"ビルド完了: {build_dir_path}")
+
 
 if __name__ == "__main__":
     main()

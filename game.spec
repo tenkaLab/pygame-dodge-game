@@ -4,12 +4,13 @@
 import pathlib
 import sys
 import tomllib
+import os
 
 
 ROOT = pathlib.Path(SPECPATH).resolve()
 
-MY_GAME = ROOT / "my_game"
-GAME = MY_GAME / "game"
+game_dir_path = pathlib.Path(os.environ["GAME_DIR_PATH"])
+GAME = game_dir_path / "game"
 
 IS_WINDOWS = sys.platform == "win32"
 IS_MACOS = sys.platform == "darwin"
@@ -30,9 +31,9 @@ ICON_PATH = str(
 
 
 a = Analysis(
-    [str(MY_GAME / "main.py")],
+    [str(game_dir_path / "main.py")],
 
-    pathex=[str(MY_GAME)],
+    pathex=[str(game_dir_path)],
 
     binaries=[],
 
