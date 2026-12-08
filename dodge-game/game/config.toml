@@ -1,7 +1,7 @@
-title = "My Game"
-version = "0.0.0"
+title = "dodge-game"
+version = "0.3.0"
 icon_image_path = "./package/assets/image/default_icon.ico"
-bundle_identifier = "com.devhaku.pygamekit"
+bundle_identifier = "com.tenkaLab.dodge-game"
 
 max_tps = 60
 max_fps = 30
