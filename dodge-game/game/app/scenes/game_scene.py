@@ -61,7 +61,7 @@ class GameScene(Scene):
 
         self.add_gameobject(
             Text,
-            position=(0.8, 0.06),
+            position=(0.75, 0.06),
             scale=(0.25, 0.25),
             layer=1,
             text="Dash",
@@ -74,7 +74,7 @@ class GameScene(Scene):
         self.dash_slots = [
             self.add_gameobject(
                 Text,
-                position=(0.88 + 0.06 * i, 0.06),
+                position=(0.86 + 0.07 * i, 0.06),
                 scale=(0.25, 0.25),
                 layer=1,
                 text="[ ]",
