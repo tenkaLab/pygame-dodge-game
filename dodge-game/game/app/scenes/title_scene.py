@@ -24,7 +24,7 @@ class TitleScene(Scene):
             position=(0.5, 0.7),
             scale=(0.25, 0.25),
             layer=1,
-            text="Press the Enter key to start the game",
+            text="Press the Space key to start the game",
             size=100,
             color=WHITE,
             init_active=True,
@@ -35,5 +35,5 @@ class TitleScene(Scene):
         if self.engine.keyboard.pressed("escape"):
             self.engine.shutdown()
 
-        if self.engine.keyboard.pressed_once("return"):
+        if self.engine.keyboard.pressed_once("space"):
             self.engine.change_scene(1)

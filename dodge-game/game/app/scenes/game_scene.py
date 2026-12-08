@@ -4,10 +4,12 @@ import random
 from ... import paths
 from ...package import Scene, Text
 
-from ..gameobjects.enemy import CELL, SPAWN_Y, DashItem, Enemy
-from ..gameobjects.player import Player
+from ..gameobjects.enemy import CELL, ITEM_COLOR, SPAWN_Y, DashItem, Enemy
+from ..gameobjects.player import MAX_DASH_ITEMS, Player
 
 WHITE = (255, 255, 255)
+CYAN = ITEM_COLOR
+DIM_CYAN = (0, 90, 90)
 SCORE_INTERVAL = 0.1
 MIN_SPAWN_INTERVAL = 0.02
 ITEM_SPAWN_RANGE = (10, 15)  # one item per 10-15 spawns
@@ -48,33 +50,70 @@ class GameScene(Scene):
 
         self.score_text = self.add_gameobject(
             Text,
-            position=(0.1, 0.1),
-            scale=(1, 1),
+            position=(0.08, 0.06),
+            scale=(0.25, 0.25),
             layer=1,
             text="0",
-            size=50,
+            size=200,
             color=WHITE,
             init_active=True,
         )
 
-        self.dash_text = self.add_gameobject(
+        self.add_gameobject(
             Text,
-            position=(0.9, 0.1),
-            scale=(1, 1),
+            position=(0.8, 0.06),
+            scale=(0.25, 0.25),
             layer=1,
-            text="Dash: 0",
-            size=40,
+            text="Dash",
+            size=160,
+            color=CYAN,
+            init_active=True,
+        )
+
+        # One slot per holdable dash item; filled slots are highlighted.
+        self.dash_slots = [
+            self.add_gameobject(
+                Text,
+                position=(0.88 + 0.06 * i, 0.06),
+                scale=(0.25, 0.25),
+                layer=1,
+                text="[ ]",
+                size=160,
+                color=DIM_CYAN,
+                init_active=True,
+            )
+            for i in range(MAX_DASH_ITEMS)
+        ]
+
+        self.add_gameobject(
+            Text,
+            position=(0.5, 0.95),
+            scale=(0.25, 0.25),
+            layer=1,
+            text="Move: W A S D",
+            size=100,
             color=WHITE,
             init_active=True,
         )
 
-        self.gameover_text = self.add_gameobject(
+        self.dash_hint_text = self.add_gameobject(
             Text,
-            position=(0.5, 0.5),
-            scale=(1, 1),
+            position=(0.5, 0.91),
+            scale=(0.25, 0.25),
+            layer=1,
+            text="Dash: Space",
+            size=100,
+            color=CYAN,
+            init_active=False,
+        )
+
+        self.gameover_text =self.add_gameobject(
+            Text,
+            position=(0.5, 0.4),
+            scale=(0.5, 0.5),
             layer=1,
             text="Gameover",
-            size=50,
+            size=200,
             color=WHITE,
             init_active=False,
         )
@@ -85,7 +124,14 @@ class GameScene(Scene):
 
         if not self.is_gameover:
             self._update_timers()
-            self.dash_text.set_text(f"Dash: {self.player.dash_items}")
+            self._refresh_dash_slots()
+            self.dash_hint_text.active = self.player.dash_items >= 1
+
+    def _refresh_dash_slots(self):
+        for i, slot in enumerate(self.dash_slots):
+            filled = i < self.player.dash_items
+            slot.set_text("[#]" if filled else "[ ]")
+            slot.set_color(CYAN if filled else DIM_CYAN)
 
     def _update_timers(self):
         dt = self.engine.delta_time
