@@ -10,9 +10,9 @@ from typing import Any
 import questionary
 
 
-from build_config.context import BuildContext
-from build_config.exceptions import BuildError
-from build_config import build_x64, build_wasm
+from build_configs.context import BuildContext
+from build_configs.exceptions import BuildError
+from build_configs import build_x64, build_wasm
 
 
 ROOT = pathlib.Path(__file__).resolve().parent

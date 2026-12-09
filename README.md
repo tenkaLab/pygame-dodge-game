@@ -36,6 +36,10 @@ Visit: https://tenkalab.github.io/pygame-dodge-game/
 <p align="center">
   <img src="docs/images/screenshot/v0.3/0.png" width="250">
   <img src="docs/images/screenshot/v0.3/2.png" width="250">
+
+</p>
+
+<p align="center">
   <img src="docs/images/screenshot/v0.3/1.png" width="250">
-  <img src="docs/images/screenshot/v0.2/2.png" width="250">
+  <img src="docs/images/screenshot/v0.3/3.png" width="250">
 </p>
