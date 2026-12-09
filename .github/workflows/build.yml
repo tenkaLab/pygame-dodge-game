@@ -31,7 +31,7 @@ jobs:
 
       - name: Build project
         run: |
-          python ./build.py --wasm --force --output-dir ci
+          python ./build.py --game dodge-game --wasm --force --overwrite --output-dir build/ci
 
       - name: Upload Artifact
         uses: actions/upload-pages-artifact@v4
