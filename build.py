@@ -5,6 +5,7 @@
 import argparse
 import datetime
 import pathlib
+import shutil
 import tomllib
 from typing import Any
 import questionary
@@ -105,8 +106,13 @@ def main() -> None:
         build_root,
         args.force,
     )
-    for builder in TARGETS[args.target]:
-        builder.main(context)
+    # どのビルダーが失敗・キャンセルしても、ここで build_root を1回だけ削除する
+    try:
+        for builder in TARGETS[args.target]:
+            builder.main(context)
+    except BuildError:
+        shutil.rmtree(build_root, ignore_errors=True)
+        raise
 
     print(f"ビルド完了: {build_root}")
 

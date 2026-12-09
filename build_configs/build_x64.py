@@ -1,6 +1,5 @@
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 
@@ -32,12 +31,10 @@ def main(context: BuildContext) -> None:
         str(SPEC_FILE),
     ]
 
-    try:
-        subprocess.run(cmd, check=True, env=env)
-    except subprocess.CalledProcessError as e:
-        # 失敗した中途半端な成果物を残さない
-        shutil.rmtree(context.build_root, ignore_errors=True)
-        raise BuildError("PyInstaller build process failed.") from e
+    result = subprocess.run(cmd, env=env)
+    if result.returncode != 0:
+        # build_root の後始末は build.py が行う
+        raise BuildError(f"PyInstaller failed with exit code {result.returncode}.")
 
     print("x64 build completed.")
     print(f"Build artifacts are located in: {(context.build_root / 'dist').resolve()}")

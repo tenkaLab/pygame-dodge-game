@@ -35,14 +35,6 @@ def load_game_config(path) -> dict[str, Any]:
     with open(path /  "config.toml", "rb") as f:
         return tomllib.load(f)
 
-def _abort(context: BuildContext, message: str, cause: Exception | None = None) -> None:
-    """ビルドを中断する: 
-    今回の出力フォルダのbuild_rootを丸ごと削除し、BuildError を投げる。
-    """
-    shutil.rmtree(context.build_root, ignore_errors=True)
-    raise BuildError(message) from cause
-
-
 def main(context: BuildContext) -> None:
     """pygbag で WASM(Web)向けにビルドし、結果を <build_root>/wasm に移す。"""
     print("Building for WASM...")
@@ -50,12 +42,12 @@ def main(context: BuildContext) -> None:
     # 最終的な成果物の置き場所
     destination = context.build_root / "wasm"
     if not rmtree(destination, context.force):
-        _abort(context, "WASM build canceled.")
+        raise BuildError("WASM build canceled.")
 
     # pygbag は <game_root>/build に出力する。前回の残りがあると混ざるので先に消す
     generated = context.game_root / "build"
     if not rmtree(generated, context.force):
-        _abort(context, "WASM build canceled.")
+        raise BuildError("WASM build canceled.")
 
     game_root = context.game_root
 
@@ -80,12 +72,15 @@ def main(context: BuildContext) -> None:
         str(context.game_root)
     ]
 
-    # pygbag で生成 -> 成果物を移動。失敗したら build_root ごと削除して中断
+    # 失敗時は BuildError を投げる。build_root の後始末は build.py が行う
+    result = subprocess.run(cmd)
+    if result.returncode != 0:
+        raise BuildError(f"pygbag failed with exit code {result.returncode}.")
+
     try:
-        subprocess.run(cmd, check=True)
         shutil.move(str(generated), str(destination))
-    except (subprocess.CalledProcessError, OSError) as e:
-        _abort(context, "pygbag build process failed.", e)
+    except OSError as e:
+        raise BuildError("Failed to move build artifacts.") from e
 
     print("WASM build completed.")
     print(f"Build artifacts are located in: {(destination / 'web').resolve()}")

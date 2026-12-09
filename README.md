@@ -17,15 +17,35 @@ git clone https://github.com/tenkaLab/pygame-dodge-game.git
 cd pygame-dodge-game
 ```
 
-#### Install dependencies
+### Create a virtual environment
+
+**Windows**
+
 ```bash
-py -3.13 -m pip install -r requirements.txt
+py -3.13 -m venv .venv
+.venv\Scripts\activate
 ```
-#### Start the Game
+
+**macOS / Linux**
+
 ```bash
 python3.13 -m venv .venv
 source .venv/bin/activate
 ```
+
+### Install dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### Start the Game
+
+```bash
+python run.py
+```
+
+Select the game you want to start from the menu.
 
 ## Play Online
 
