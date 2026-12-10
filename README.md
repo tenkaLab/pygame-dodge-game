@@ -42,12 +42,10 @@ python -m pip install -r requirements.txt
 ### Start the Game
 
 ```bash
-python run.py
+python run.py --game dodge-game
 ```
 
-Select the game you want to start from the menu.
-
-## Build
+### Build
 
 Use `build.py` to build a game. Complete the setup in [Play Locally](#play-locally) first (the build tools are included in `requirements.txt`).
 

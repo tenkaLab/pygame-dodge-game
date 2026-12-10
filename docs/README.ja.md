@@ -42,7 +42,7 @@ python -m pip install -r requirements.txt
 ### ゲームの起動
 
 ```bash
-python run.py
+python run.py --game dodge-game
 ```
 
 ゲームの選択画面が表示されるので、起動したいゲームを選びます。
