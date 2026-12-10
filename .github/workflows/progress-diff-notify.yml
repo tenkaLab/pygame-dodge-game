@@ -3,7 +3,7 @@ name: Progress Additions Notify
 on:
   push:
     branches:
-      - develop/v0.3
+      - develop
     paths:
       - "docs/progress/**/*.md"
 
