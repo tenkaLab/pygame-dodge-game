@@ -1,59 +1,63 @@
 import json
 
-from game import paths
-from game.package.base_objects import Scene
-from game.package.gameobjects.uiobjects import Text
+from ... import paths
+from ...package import Scene, Text
+
+
+WHITE = (255, 255, 255)
+HISCORE_PATH = paths.APP_ASSET_DIR / "data.json"
 
 
 class ResultScene(Scene):
 
-    def start(self):
-
-        title_text = Text((0.5,0.3), 200, (0.5,0.5), 1, str("Result"), (255,255,255))
-        self.add_uiobject(title_text)
-
-        text = Text((0.5,0.6), 100, (0.25,0.25), 1, str("score"), (255,255,255))
-        self.add_uiobject(text)
-
-        text = Text((0.5,0.75), 100, (0.25,0.25), 1, str("hiscore"), (255,255,255))
-        self.add_uiobject(text)
+    def __init__(self, context):
+        super().__init__(context)
 
         score = self.engine.global_values["score"]
-        hiscore = 0
+        hiscore = max(score, self._load_hiscore())
+        self._save_hiscore(hiscore)
 
-        try :
-            with open(paths.APP_ASSET_DIR / "data.json", "r", encoding="utf-8") as f:
-                data = json.load(f)
-            
-            if not hasattr(data, "hiscore"):
-                hiscore = data["hiscore"]
-            print("リザルトシーンのデータロードが成功しました。")
-        except:
-            hiscore = 0
-            print("リザルトシーンのデータロードエラーが発生しました。")
-            
-        if score > hiscore:
-            hiscore = score
+        # (position, scale, size, text)
+        rows = [
+            ((0.5, 0.3), (0.5, 0.5), 200, "Result"),
+            ((0.5, 0.6), (0.25, 0.25), 100, "score"),
+            ((0.5, 0.65), (0.25, 0.25), 100, str(score)),
+            ((0.5, 0.75), (0.25, 0.25), 100, "hiscore"),
+            ((0.5, 0.8), (0.25, 0.25), 100, str(hiscore)),
+        ]
+        for position, scale, size, text in rows:
+            self.add_gameobject(
+                Text,
+                position=position,
+                scale=scale,
+                layer=1,
+                text=text,
+                size=size,
+                color=WHITE,
+                init_active=True,
+            )
 
-        with open(paths.APP_ASSET_DIR / "data.json",  "w", encoding="utf-8") as f:
-            json.dump({"hiscore":hiscore}, f)
 
-        self.score_numtext = Text((0.5,0.65), 100, (0.25,0.25), 1, str(score), (255,255,255))
-        self.hiscore_numtext = Text((0.5,0.8), 100, (0.25,0.25), 1, str(hiscore), (255,255,255))
-        self.add_uiobject(self.score_numtext)  
-        self.add_uiobject(self.hiscore_numtext)  
-
-        return super().start()
-    
     def update(self):
-        keys = self.engine.input_status.keys
-        if keys.get("escape", False):
+        if self.engine.keyboard.pressed("escape"):
             self.engine.shutdown()
 
-        if keys.get("r", False):
-            self.engine.change_scene(1)
+        if self.engine.keyboard.pressed_once("r"):
+            self.engine.change_scene(2)
 
-        if keys.get("t", False):
+        if self.engine.keyboard.pressed_once("t"):
             self.engine.change_scene(0)
 
-        return super().update()
+    def _load_hiscore(self) -> float:
+        try:
+            with open(HISCORE_PATH, "r", encoding="utf-8") as f:
+                hiscore = json.load(f)["hiscore"]
+            print("リザルトシーンのデータロードが成功しました。")
+        except (OSError, ValueError, KeyError):
+            hiscore = 0
+            print("リザルトシーンのデータロードエラーが発生しました。")
+        return hiscore
+
+    def _save_hiscore(self, hiscore) -> None:
+        with open(HISCORE_PATH, "w", encoding="utf-8") as f:
+            json.dump({"hiscore": hiscore}, f)

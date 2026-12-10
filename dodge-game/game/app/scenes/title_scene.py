@@ -1,41 +1,39 @@
-from game.package.base_objects import Scene
-from game.package.gameobjects.uiobjects import Text
+from ...package import Scene, Text
+
+
+WHITE = (255, 255, 255)
+
 
 class TitleScene(Scene):
 
-    def start(self):
+    def __init__(self, context):
+        super().__init__(context)
 
-        title_text = Text(
-            position=(0.5,0.3),  
-            scale=(0.5,0.5), 
+        self.add_gameobject(
+            Text,
+            position=(0.5, 0.3),
+            scale=(0.5, 0.5),
             layer=1,
-            text= "DODGE GAME",
-            size=200, 
-            color=(255,255,255)
-            )
-
-        guide_text = Text(
-            position=(0.5,0.7), 
-            scale=(0.25,0.25), 
-            layer=1, 
-            text="Press the Eenter key to start the game",
-            size=100,  
-            color=(255,255,255)
+            text="DODGE GAME",
+            size=200,
+            color=WHITE,
+            init_active=True,
+        )
+        self.add_gameobject(
+            Text,
+            position=(0.5, 0.7),
+            scale=(0.25, 0.25),
+            layer=1,
+            text="Press the Space key to start the game",
+            size=100,
+            color=WHITE,
+            init_active=True,
         )
 
-        self.add_uiobject(title_text)
-        self.add_uiobject(guide_text)
 
-        return super().start()
-    
     def update(self):
-        
-        keys = self.engine.input_status.keys
-
-        if keys.get("escape", False):
+        if self.engine.keyboard.pressed("escape"):
             self.engine.shutdown()
 
-        if keys.get("return", False):
+        if self.engine.keyboard.pressed_once("space"):
             self.engine.change_scene(1)
-
-        return super().update()

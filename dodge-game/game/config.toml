@@ -1,0 +1,24 @@
+title = "dodge-game"
+version = "0.3.0"
+icon_image_path = "./package/assets/image/default_icon.ico"
+bundle_identifier = "com.tenkaLab.dodge-game"
+
+max_tps = 60
+max_fps = 30
+
+[window]
+fullscreen = false
+resizable = true
+[window.size]
+width = 640
+height = 480
+
+[screen]
+[screen.size]
+width = 640
+height = 480
+
+[debug]
+show_colliders = false
+print_key_events = false
+show_performance = false

@@ -1,175 +1,214 @@
-import random
 import json
+import random
 
-from game import paths
+from ... import paths
+from ...package import Scene, Text
 
-from game.package.base_objects import Scene
-from game.package.gameobjects.uiobjects import Text
-from ..gameobjects.enemy import Enemy
-from ..gameobjects.player import Player
+from ..gameobjects.enemy import CELL, ITEM_COLOR, SPAWN_Y, DashItem, Enemy
+from ..gameobjects.player import MAX_DASH_ITEMS, Player
 
-
-
-class Timer:
-    def __init__(self, target_method, target_time):
-        self.method = target_method
-        self.target_time = target_time
-        self.timer = 0
-
-    def update(self, dt):
-        self.timer += dt
-
-        while self.timer >= self.target_time:
-            self.method()
-            self.timer -= self.target_time
+WHITE = (255, 255, 255)
+CYAN = ITEM_COLOR
+DIM_CYAN = (0, 90, 90)
+SCORE_INTERVAL = 0.1
+MIN_SPAWN_INTERVAL = 0.02
+ITEM_SPAWN_RANGE = (10, 15)  # one item per 10-15 spawns
 
 
 class GameScene(Scene):
 
-    def start(self):
+    def __init__(self, context):
+        super().__init__(context)
 
         with open(paths.APP_ASSET_DIR / "parameter.json", "r") as f:
-            self.parameter = json.load(f)
+            parameter = json.load(f)
 
-        self.player_init_move_speed = self.parameter["player"]["init_move_speed"]
-
-        self.enemy_move_speed = self.parameter["enemy"]["init_move_speed"]
-        self.enemy_spawn_speed = self.parameter["enemy"]["init_spawn_speed"]
-
-        self.spawn_interval_decrease = self.parameter["difficulty"]["enemy_spawn_interval_decrease"]
-        self.enemy_move_speed_increase = self.parameter["difficulty"]["enemy_move_speed_increase"]
-        self.difficulty_increase_interval = self.parameter["difficulty"]["increase_interval"]
+        self.player_init_move_speed = parameter["player"]["init_move_speed"]
+        self.enemy_spawn_interval = parameter["enemy"]["init_spawn_speed"]
+        self.spawn_interval_decrease = parameter["difficulty"]["enemy_spawn_interval_decrease"]
+        self.difficulty_increase_interval = parameter["difficulty"]["increase_interval"]
 
         self.score: float = 0.0
         self.level: int = 0
         self.is_gameover: bool = False
 
-        self.timers: dict[str, Timer] = {
-            "count_score": Timer(self.count_score, 0.1),
-            "spawn_enemy": Timer(self.spawn_enemy, self.enemy_spawn_speed),
-            "up_difficulty": Timer(
-                self.up_difficulty,
-                self.difficulty_increase_interval
-            )
-        }
+        self._score_elapsed = 0.0
+        self._spawn_elapsed = 0.0
+        self._difficulty_elapsed = 0.0
 
-        self.add_gameobjects()
+        screen_w, screen_h = self.engine.screen.get_size()
 
-        return super().start()
+        self._spawns_until_item = random.randint(*ITEM_SPAWN_RANGE)
 
-    def update(self):
-
-        keys = self.engine.input_status.keys
-        dt = self.engine.delta_time
-
-        if keys.get("escape", False):
-            self.engine.shutdown()
-
-        if self.is_gameover:
-            return
-
-        self.update_timers(dt)
-
-        return super().update()
-
-
-    def add_gameobjects(self):
-
-        player = Player(
-            position=(
-                self.engine.screen.get_width() // 2,
-                self.engine.screen.get_height() // 1.5
-            ),
+        self.player = self.add_gameobject(
+            Player,
+            position=(screen_w // 2, screen_h // 1.5),
             scale=(2, 2),
-            layer=4,
-            init_speed=self.player_init_move_speed
+            layer=0,
+            init_move_speed=self.player_init_move_speed,
         )
 
-        self.add_worldobject(player)
-
-        self.score_num_text = Text(
-            position=(0.1, 0.1),
-            size=50,
-            scale=(1, 1),
+        self.score_text = self.add_gameobject(
+            Text,
+            position=(0.08, 0.06),
+            scale=(0.25, 0.25),
             layer=1,
             text="0",
-            color=(255, 255, 255)
+            size=200,
+            color=WHITE,
+            init_active=True,
         )
 
-        self.gameover_text = Text(
-            position=(0.5, 0.5),
-            size=50,
-            scale=(1, 1),
+        self.add_gameobject(
+            Text,
+            position=(0.75, 0.06),
+            scale=(0.25, 0.25),
+            layer=1,
+            text="Dash",
+            size=160,
+            color=CYAN,
+            init_active=True,
+        )
+
+        # One slot per holdable dash item; filled slots are highlighted.
+        self.dash_slots = [
+            self.add_gameobject(
+                Text,
+                position=(0.86 + 0.07 * i, 0.06),
+                scale=(0.25, 0.25),
+                layer=1,
+                text="[ ]",
+                size=160,
+                color=DIM_CYAN,
+                init_active=True,
+            )
+            for i in range(MAX_DASH_ITEMS)
+        ]
+
+        self.add_gameobject(
+            Text,
+            position=(0.5, 0.95),
+            scale=(0.25, 0.25),
+            layer=1,
+            text="Move: W A S D",
+            size=100,
+            color=WHITE,
+            init_active=True,
+        )
+
+        self.dash_hint_text = self.add_gameobject(
+            Text,
+            position=(0.5, 0.91),
+            scale=(0.25, 0.25),
+            layer=1,
+            text="Dash: Space",
+            size=100,
+            color=CYAN,
+            init_active=False,
+        )
+
+        self.gameover_text =self.add_gameobject(
+            Text,
+            position=(0.5, 0.4),
+            scale=(0.5, 0.5),
             layer=1,
             text="Gameover",
-            color=(255, 255, 255),
-            init_active=False
+            size=200,
+            color=WHITE,
+            init_active=False,
         )
 
-        self.add_uiobject(self.score_num_text)
-        self.add_uiobject(self.gameover_text)
+    def update(self):
+        if self.engine.keyboard.pressed("escape"):
+            self.engine.shutdown()
 
+        if not self.is_gameover:
+            self._update_timers()
+            self._refresh_dash_slots()
+            self.dash_hint_text.active = self.player.dash_items >= 1
 
-    def update_timers(self, dt):
+    def _refresh_dash_slots(self):
+        for i, slot in enumerate(self.dash_slots):
+            filled = i < self.player.dash_items
+            slot.set_text("[#]" if filled else "[ ]")
+            slot.set_color(CYAN if filled else DIM_CYAN)
 
-        for timer in self.timers.values():
-            timer.update(dt)
+    def _update_timers(self):
+        dt = self.engine.delta_time
 
+        self._score_elapsed += dt
+        while self._score_elapsed >= SCORE_INTERVAL:
+            self._score_elapsed -= SCORE_INTERVAL
+            self._count_score()
 
-    def count_score(self):
+        self._spawn_elapsed += dt
+        while self._spawn_elapsed >= self.enemy_spawn_interval:
+            self._spawn_elapsed -= self.enemy_spawn_interval
+            self._spawn_enemy()
 
-        self.score += 0.1
-        self.score = round(self.score, 1)
-
-        self.score_num_text.set_text(f"{self.score:.1f}")
-
-    def spawn_enemy(self):
-
-        enemy = Enemy(
-            init_speed=self.enemy_move_speed
-        )
-
-        self.add_worldobject(enemy)
-
-    def up_difficulty(self):
-
-        self.level += 1
-
-        self.enemy_move_speed += (
-            self.enemy_move_speed_increase
-        )
-
-        self.enemy_spawn_speed -= (
-            self.spawn_interval_decrease
-        )
-
-        self.enemy_spawn_speed = max(
-            0.02,
-            self.enemy_spawn_speed
-        )
-
-        self.timers["spawn_enemy"].target_time = (
-            self.enemy_spawn_speed
-        )
-
+        self._difficulty_elapsed += dt
+        while self._difficulty_elapsed >= self.difficulty_increase_interval:
+            self._difficulty_elapsed -= self.difficulty_increase_interval
+            self._up_difficulty()
 
     def set_gameover(self):
-
         if self.is_gameover:
             return
-
         self.is_gameover = True
-
-        self.on_gameover()
-
-    def on_gameover(self):
 
         self.gameover_text.active = True
 
         self.engine.global_values["score"] = self.score
+        self.engine.event_scheduler.add(1, False, self.engine.change_scene, index=3)
 
-        self.engine.scheduler.schedule_event(
-            1,
-            self.engine.change_scene,
-            2
+    def _tick_gameobjects(self):
+        # After game over, the play field freezes; only UI keeps updating.
+        for go in list(self._gameobjects):
+            if self.is_gameover and getattr(go, "freezes_on_gameover", False):
+                continue
+            go._tick()
+
+    def _count_score(self):
+        self.score = round(self.score + 0.1, 1)
+        self.score_text.set_text(f"{self.score:.1f}")
+
+    def _spawn_enemy(self):
+        self._spawns_until_item -= 1
+        if self._spawns_until_item <= 0:
+            self._spawns_until_item = random.randint(*ITEM_SPAWN_RANGE)
+            x = self._pick_safe_column(near=("Enemy",))
+            if x is not None:
+                self.add_gameobject(DashItem, x=x)
+                return
+            # No safe spot: skip the item this time.
+
+        x = self._pick_safe_column(near=("DashItem",))
+        if x is None:
+            return
+        self.add_gameobject(Enemy, x=x)
+
+    def _pick_safe_column(self, near):
+        """Random spawn column whose 8 neighbours (and itself) hold none of
+        the `near` tagged objects; None if every column is blocked."""
+        screen_w, _ = self.engine.screen.get_size()
+        blockers = [
+            go.transform.position
+            for go in self._gameobjects
+            if not go.is_destroy and any(t in go.tags for t in near)
+        ]
+        columns = list(range(screen_w // CELL))
+        random.shuffle(columns)
+        for col in columns:
+            x = col * CELL
+            if all(
+                abs(p.x - x) > CELL or abs(p.y - SPAWN_Y) > CELL
+                for p in blockers
+            ):
+                return x
+        return None
+
+    def _up_difficulty(self):
+        self.level += 1
+        self.enemy_spawn_interval = max(
+            MIN_SPAWN_INTERVAL, self.enemy_spawn_interval - self.spawn_interval_decrease
         )

@@ -3,8 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-PACKAGE_ASSET_DIR = ROOT  /  "package" / "assets" 
-APP_ASSET_DIR = ROOT / "app" / "assets" 
+DEFAULT_ICON_IMAGE = ROOT / "package" / "assets" / "image" / "default_icon.ico"
+CB_IMAGE = ROOT / "package" / "assets" / "image" / "cb.jpg"
 
-CB_IMAGE = PACKAGE_ASSET_DIR / "img" / "cb.jpg"
-DEFAULT_ICON_IMAGE = PACKAGE_ASSET_DIR / "img" / "default_icon.ico"
+APP_ASSET_DIR = ROOT / "app" / "assets"
